@@ -208,7 +208,14 @@ local function EnsureNear(cf, radius)
     return TweenTo(cf)
 end
 
--- Tween tới Blender rồi mới chạy remote
+-- Cập nhật blender đúng 1 lần (chỉ gọi sau khi craft / end craft / finish tickets)
+local function RefreshBlender()
+    pcall(function()
+        ReplicatedStorage.Events.ToyEvent:FireServer("Blender")
+    end)
+end
+
+-- Tween tới Blender rồi mới chạy remote, xong thì cập nhật blender 1 lần
 local function GoBlenderThen(fn)
     task.spawn(function()
         if actionBusy then Notify("Busy", "Đang thực hiện thao tác khác, đợi xíu!") return end
@@ -216,6 +223,8 @@ local function GoBlenderThen(fn)
         local ok = EnsureNear(BLENDER_CF, 12)
         if ok then
             pcall(fn)
+            task.wait(0.5)
+            RefreshBlender()
         else
             Notify("Blender", "Di chuyển bị huỷ, không gọi remote!")
         end
@@ -718,13 +727,7 @@ local bTicketHint = Instance.new("TextLabel", bFrame); bTicketHint.Size = UDim2.
 
 -- [HÀM CẬP NHẬT BLENDER CHÍNH & FIRE SERVER]
 local function UpdateBlenderLogic()
-    -- Chỉ gọi remote khi đang đứng gần Blender (không tự kéo nhân vật mỗi giây)
-    if IsNear(BLENDER_CF, 30) then
-        pcall(function()
-            ReplicatedStorage.Events.ToyEvent:FireServer("Blender")
-        end)
-    end
-
+    -- Chỉ đọc dữ liệu local từ ClientStatCache, KHÔNG gọi remote lên server
     local fullStats = ClientStatCache:Get()
     local state = fullStats and fullStats.BlenderState 
     
