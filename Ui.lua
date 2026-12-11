@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -91,279 +92,10 @@ local function GetItemIcon(itemName)
     return ""
 end
 
--- [DỌN DẸP UI CŨ]
-if playerGui:FindFirstChild("IntegratedUI") then playerGui.IntegratedUI:Destroy() end
-
-local screenGui = Instance.new("ScreenGui", playerGui)
-screenGui.Name = "IntegratedUI"
-screenGui.ResetOnSpawn = false
-
--- [NÚT MỞ MENU]
-local mainToggle = Instance.new("TextButton", screenGui)
-mainToggle.Size = UDim2.new(0, 180, 0, 50); mainToggle.Position = UDim2.new(1, -200, 0, 20); mainToggle.BackgroundColor3 = Color3.fromRGB(30, 30, 30); mainToggle.Text = "OPEN MENU"; mainToggle.TextColor3 = Color3.new(1, 1, 1); mainToggle.TextSize = 24
-Instance.new("UICorner", mainToggle).CornerRadius = UDim.new(0, 10)
-Instance.new("UIStroke", mainToggle).Color = Color3.fromRGB(0, 255, 120)
-
--- [KHUNG CHÍNH]
-local mainFrame = Instance.new("Frame", screenGui)
-mainFrame.Size = UDim2.new(0, 1250, 0, 650); mainFrame.AnchorPoint = Vector2.new(0.5, 0.5); mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0); mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20); mainFrame.Visible = false; mainFrame.Active = true; mainFrame.Draggable = true 
-Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 15)
-local masterScale = Instance.new("UIScale", mainFrame); masterScale.Scale = currentScale
-
-local function EnableScrollLock(scrollFrame)
-    scrollFrame.MouseEnter:Connect(function() mainFrame.Draggable = false end)
-    scrollFrame.MouseLeave:Connect(function() mainFrame.Draggable = true end)
-end
-
--- [COL 1: INVENTORY]
-local col1 = Instance.new("Frame", mainFrame)
-col1.Size = UDim2.new(0, 260, 1, -40); col1.Position = UDim2.new(0, 20, 0, 20); col1.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Instance.new("UICorner", col1)
-local invHeader = Instance.new("TextLabel", col1); invHeader.Size = UDim2.new(1, 0, 0, 45); invHeader.Text = "INVENTORY"; invHeader.TextSize = 26; invHeader.TextColor3 = Color3.fromRGB(255, 200, 0); invHeader.BackgroundTransparency = 1
-local searchBar = Instance.new("TextBox", col1); searchBar.Size = UDim2.new(1, -20, 0, 40); searchBar.Position = UDim2.new(0, 10, 0, 55); searchBar.PlaceholderText = "Search..."; searchBar.TextSize = 22; searchBar.BackgroundColor3 = Color3.fromRGB(40, 40, 40); searchBar.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", searchBar)
-local invScroll = Instance.new("ScrollingFrame", col1); invScroll.Size = UDim2.new(1, -10, 1, -120); invScroll.Position = UDim2.new(0, 5, 0, 105); invScroll.BackgroundTransparency = 1; invScroll.ScrollBarThickness = 6; EnableScrollLock(invScroll); invScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-local invListLayout = Instance.new("UIListLayout", invScroll); invListLayout.Padding = UDim.new(0, 10)
-
-local itemRows = {}
-for _, name in ipairs(inventoryItems) do
-    local r = Instance.new("Frame", invScroll); r.Size = UDim2.new(1, 0, 0, 45); r.BackgroundTransparency = 1
-    local icon = Instance.new("ImageLabel", r); icon.Size = UDim2.new(0, 38, 0, 38); icon.Position = UDim2.new(0, 5, 0.5, -19); icon.Image = GetItemIcon(name); icon.BackgroundTransparency = 1
-    local l = Instance.new("TextLabel", r); l.Size = UDim2.new(1, -55, 1, 0); l.Position = UDim2.new(0, 50, 0, 0); l.BackgroundTransparency = 1; l.Text = name .. ": 0"; l.TextSize = 22; l.TextColor3 = Color3.new(1, 1, 1); l.TextXAlignment = Enum.TextXAlignment.Left; itemRows[name] = {Frame = r, Label = l}
-end
-
--- [COL 2: TELEPORT]
-local col2 = Instance.new("Frame", mainFrame); col2.Size = UDim2.new(0, 230, 1, -40); col2.Position = UDim2.new(0, 300, 0, 20); col2.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Instance.new("UICorner", col2)
-local tweenScroll = Instance.new("ScrollingFrame", col2); tweenScroll.Size = UDim2.new(1, -10, 1, -20); tweenScroll.Position = UDim2.new(0, 5, 0, 10); tweenScroll.BackgroundTransparency = 1; tweenScroll.ScrollBarThickness = 6; EnableScrollLock(tweenScroll); Instance.new("UIListLayout", tweenScroll).Padding = UDim.new(0, 8)
-
--- [COL 3: CONTROLS & CHECK BLENDER]
-local col3 = Instance.new("Frame", mainFrame); col3.Size = UDim2.new(0, 320, 1, -40); col3.Position = UDim2.new(0, 550, 0, 20); col3.BackgroundTransparency = 1
-local manualInput = Instance.new("TextBox", col3); manualInput.Size = UDim2.new(1, -20, 0, 55); manualInput.PlaceholderText = "Manual Count"; manualInput.TextSize = 24; manualInput.BackgroundColor3 = Color3.fromRGB(50, 50, 50); manualInput.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", manualInput)
-local resLabel = Instance.new("TextLabel", col3); resLabel.Size = UDim2.new(1, 0, 0, 45); resLabel.Position = UDim2.new(0, 0, 0, 65); resLabel.Text = "Result: 0 Mooncharms"; resLabel.TextSize = 22; resLabel.TextColor3 = Color3.new(0, 1, 1); resLabel.BackgroundTransparency = 1
-
-local function BuildControlBtn(text, y, color, func)
-    local b = Instance.new("TextButton", col3); b.Size = UDim2.new(1, -20, 0, 50); b.Position = UDim2.new(0, 10, 0, y); b.Text = text; b.TextSize = 22; b.BackgroundColor3 = color; b.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", b); b.MouseButton1Click:Connect(func)
-end
-
-BuildControlBtn("STOP BLENDER", 185, Color3.fromRGB(150, 0, 0), function() ReplicatedStorage.Events.BlenderCommand:InvokeServer("StopOrder") end)
-BuildControlBtn("FINISH BY TICKETS", 245, Color3.fromRGB(0, 120, 0), function() ReplicatedStorage.Events.BlenderCommand:InvokeServer("SpeedUpOrder") end)
-BuildControlBtn("Take moon amulet", 305, Color3.fromRGB(0, 120, 180), function()
-    local moonCount = Fetch("MoonCharm")
-    if moonCount >= 1100 then
-        task.spawn(function()
-            for i = 1, 11 do
-                local args = { "Moon Amulet Generator" }
-                ReplicatedStorage:WaitForChild("Events"):WaitForChild("ToyEvent"):FireServer(unpack(args))
-                task.wait(0.5)
-            end
-        end)
-    else
-        Notify("Moon Amulet", "Thiếu Moon Charm! (Cần 1100)")
-    end
-end)
-
--- NÚT MUA 3 PLANTER
-BuildControlBtn("Buy 3 essential planter", 365, Color3.fromRGB(200, 100, 0), function()
-    task.spawn(function()
-        local function getHoney()
-            if player and player:FindFirstChild("CoreStats") and player.CoreStats:FindFirstChild("Honey") then
-                return player.CoreStats.Honey.Value
-            end
-            return 0
-        end
-
-        local myHoney = getHoney()
-
-        -- 1. Check & Mua Blue Clay Planter
-        if myHoney >= 10000000 and Fetch("MagicBean") >= 5 and Fetch("BlueExtract") >= 15 and Fetch("SoftWax") >= 20 then
-            Notify("Planter", "Đang mua Blue Clay Planter...")
-            local args = {
-                [1] = "Purchase",
-                [2] = {
-                    ["Type"] = "Blue ClayPlanter",
-                    ["Amount"] = 1,
-                    ["Category"] = "Eggs"
-                }
-            }
-            game:GetService("ReplicatedStorage").Events.ItemPackageEvent:InvokeServer(unpack(args))
-            task.wait(1.5)
-            myHoney = getHoney() -- Cập nhật lại số honey sau khi mua
-        else
-            Notify("Planter", "Bỏ qua Blue Clay Planter (thiếu Honey hoặc Nguyên liệu)")
-            task.wait(0.5)
-        end
-
-        -- 2. Check & Mua Red Clay Planter
-        if myHoney >= 10000000 and Fetch("MagicBean") >= 5 and Fetch("RedExtract") >= 15 and Fetch("SoftWax") >= 20 then
-            Notify("Planter", "Đang mua Red Clay Planter...")
-            local args = {
-                [1] = "Purchase",
-                [2] = {
-                    ["Type"] = "Red ClayPlanter",
-                    ["Amount"] = 1,
-                    ["Category"] = "Eggs"
-                }
-            }
-            game:GetService("ReplicatedStorage").Events.ItemPackageEvent:InvokeServer(unpack(args))
-            task.wait(1.5)
-            myHoney = getHoney()
-        else
-            Notify("Planter", "Bỏ qua Red Clay Planter (thiếu Honey hoặc Nguyên liệu)")
-            task.wait(0.5)
-        end
-
-        -- 3. Check & Mua Tacky Planter
-        if myHoney >= 50000000 and Fetch("MagicBean") >= 10 and Fetch("PurplePotion") >= 1 and Fetch("HardWax") >= 5 and Fetch("SoftWax") >= 20 then
-            Notify("Planter", "Đang mua Tacky Planter...")
-            local args = {
-                [1] = "Purchase",
-                [2] = {
-                    ["Type"] = "TackyPlanter",
-                    ["Amount"] = 1,
-                    ["Category"] = "Eggs"
-                }
-            }
-            game:GetService("ReplicatedStorage").Events.ItemPackageEvent:InvokeServer(unpack(args))
-        else
-            Notify("Planter", "Bỏ qua Tacky Planter (thiếu Honey hoặc Nguyên liệu)")
-        end
-    end)
-end)
-
--- [[ KHU VỰC TÌM KIẾM PATH / TÊN VÀ TWEEN ĐƯỢC ĐẨY XUỐNG DƯỚI (Y = 425) ]]
-local customSearchBox = Instance.new("TextBox", col3)
-customSearchBox.Size = UDim2.new(1, -150, 0, 48)
-customSearchBox.Position = UDim2.new(0, 10, 0, 425)
-customSearchBox.PlaceholderText = 'Nhập tên hoặc path ["..."]'
-customSearchBox.Text = ""
-customSearchBox.TextSize = 15
-customSearchBox.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-customSearchBox.TextColor3 = Color3.new(1, 1, 1)
-customSearchBox.ClearTextOnFocus = false
-Instance.new("UICorner", customSearchBox).CornerRadius = UDim.new(0, 8)
-
-customSearchBox.Focused:Connect(function()
-    customSearchBox.Text = ""
-end)
-
-local customTweenBtn = Instance.new("TextButton", col3)
-customTweenBtn.Size = UDim2.new(0, 68, 0, 48)
-customTweenBtn.Position = UDim2.new(1, -135, 0, 425)
-customTweenBtn.Text = "TWEEN"
-customTweenBtn.TextSize = 15
-customTweenBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 85)
-customTweenBtn.TextColor3 = Color3.new(1, 1, 1)
-Instance.new("UICorner", customTweenBtn).CornerRadius = UDim.new(0, 8)
-
-local customStopBtn = Instance.new("TextButton", col3)
-customStopBtn.Size = UDim2.new(0, 52, 0, 48)
-customStopBtn.Position = UDim2.new(1, -62, 0, 425)
-customStopBtn.Text = "STOP"
-customStopBtn.TextSize = 14
-customStopBtn.BackgroundColor3 = Color3.fromRGB(160, 35, 35)
-customStopBtn.TextColor3 = Color3.new(1, 1, 1)
-Instance.new("UICorner", customStopBtn).CornerRadius = UDim.new(0, 8)
-
-customStopBtn.MouseButton1Click:Connect(function()
-    _G.StopTweening = true
-    if currentTween then currentTween:Cancel() end
-    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-        player.Character.HumanoidRootPart.Anchored = false
-    end
-    Notify("STOP", "Đã dừng toàn bộ di chuyển!")
-end)
-
--- [[ UI CHECK BLENDER ĐƯỢC ĐẨY XUỐNG DƯỚI (Y = 485) ]]
-local bFrame = Instance.new("Frame", col3); bFrame.Size = UDim2.new(1, -20, 0, 150); bFrame.Position = UDim2.new(0, 10, 0, 485); bFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10); Instance.new("UICorner", bFrame)
-local bStroke = Instance.new("UIStroke", bFrame); bStroke.Color = Color3.fromRGB(0, 160, 255); bStroke.Thickness = 2
-local bIcon = Instance.new("ImageLabel", bFrame); bIcon.Size = UDim2.new(0, 50, 0, 50); bIcon.Position = UDim2.new(0, 10, 0, 10); bIcon.BackgroundTransparency = 1
-local bName = Instance.new("TextLabel", bFrame); bName.Size = UDim2.new(1, -70, 0, 25); bName.Position = UDim2.new(0, 65, 0, 10); bName.Text = "BLENDER: IDLE"; bName.TextColor3 = Color3.new(1,1,1); bName.TextXAlignment = Enum.TextXAlignment.Left; bName.BackgroundTransparency = 1; bName.TextSize = 20
-local bProgText = Instance.new("TextLabel", bFrame); bProgText.Size = UDim2.new(1, -70, 0, 20); bProgText.Position = UDim2.new(0, 65, 0, 35); bProgText.Text = "Progress: 0 / 0"; bProgText.TextColor3 = Color3.fromRGB(180, 180, 180); bProgText.TextXAlignment = Enum.TextXAlignment.Left; bProgText.BackgroundTransparency = 1; bProgText.TextSize = 16
-local bBarBG = Instance.new("Frame", bFrame); bBarBG.Size = UDim2.new(1, -20, 0, 12); bBarBG.Position = UDim2.new(0, 10, 0, 85); bBarBG.BackgroundColor3 = Color3.fromRGB(40, 40, 40); Instance.new("UICorner", bBarBG)
-local bBarFill = Instance.new("Frame", bBarBG); bBarFill.Size = UDim2.new(0, 0, 1, 0); bBarFill.BackgroundColor3 = Color3.fromRGB(0, 255, 120); Instance.new("UICorner", bBarFill)
-local bTime = Instance.new("TextLabel", bFrame); bTime.Size = UDim2.new(1, -20, 0, 30); bTime.Position = UDim2.new(0, 10, 0, 110); bTime.Text = "Time Left: --:--"; bTime.TextColor3 = Color3.fromRGB(0, 255, 255); bTime.BackgroundTransparency = 1; bTime.TextSize = 18
-local bTicketHint = Instance.new("TextLabel", bFrame); bTicketHint.Size = UDim2.new(1, -20, 0, 20); bTicketHint.Position = UDim2.new(0, 10, 0, 70); bTicketHint.Text = ""; bTicketHint.TextColor3 = Color3.fromRGB(255, 255, 100); bTicketHint.BackgroundTransparency = 1; bTicketHint.TextSize = 14; bTicketHint.TextXAlignment = Enum.TextXAlignment.Right
-
--- [HÀM CẬP NHẬT BLENDER CHÍNH & FIRE SERVER]
-local function UpdateBlenderLogic()
-    pcall(function()
-        ReplicatedStorage.Events.ToyEvent:FireServer("Blender")
-    end)
-
-    local fullStats = ClientStatCache:Get()
-    local state = fullStats and fullStats.BlenderState 
-    
-    if not state or not state.Recipe or state.Recipe == "" then
-        bName.Text = "BLENDER: EMPTY"; bProgText.Text = "Ready to craft"; bTime.Text = "Status: Idle"; bTicketHint.Text = ""; bBarFill.Size = UDim2.new(0,0,1,0); bIcon.Image = ""; bStroke.Color = Color3.fromRGB(60,60,60)
-        notifiedFinish = false
-        return
-    end
-
-    local recipeData = BlenderRecipes.Get(state.Recipe)
-    if not recipeData then return end
-    
-    local playTimeAtLoad = fullStats.PlaytimeAtLoad or 0
-    local loadTime = fullStats.LoadTime or 0
-    local offlineTime = fullStats.OfflineProgressTime or 0
-    local currentTime = OsTime() - loadTime
-    local timeElapsed = (playTimeAtLoad + offlineTime + currentTime) - state.StartTime
-    
-    local totalReqTime = state.Count * recipeData.Time
-    local timeLeft = math.max(0, totalReqTime - timeElapsed)
-    local rawProg = math.clamp(timeElapsed / totalReqTime, 0, 1)
-    local doneCount = math.floor(rawProg * state.Count)
-
-    local ticketPrice = math.ceil((state.Count - math.floor(math.floor(rawProg * state.Count) / recipeData.AutoCompletePerTicket) * recipeData.AutoCompletePerTicket) / recipeData.AutoCompletePerTicket)
-    if ticketPrice < 0 then ticketPrice = 0 end
-
-    bName.Text = "CRAFTING: " .. tostring(state.Recipe)
-    bProgText.Text = "Progress: " .. doneCount .. " / " .. state.Count
-    bIcon.Image = GetItemIcon(state.Recipe)
-    bBarFill.Size = UDim2.new(rawProg, 0, 1, 0)
-    bTicketHint.Text = ticketPrice > 0 and ("Speed Up: " .. ticketPrice .. " Tickets") or ""
-    bStroke.Color = Color3.fromRGB(0, 160, 255)
-
-    if timeLeft > 0 then
-        bTime.Text = "Time Left: " .. TimeString(timeLeft); bTime.TextColor3 = Color3.fromRGB(0, 255, 255)
-    else
-        bTime.Text = "STATUS: FINISHED!"; bTime.TextColor3 = Color3.fromRGB(0, 255, 0)
-        if not notifiedFinish then
-            Notify("Blender Done!", "Vật phẩm " .. state.Recipe .. " đã hoàn thành!")
-            notifiedFinish = true
-        end
-    end
-end
-
--- [COL 4: AUTO CRAFT]
-local col4 = Instance.new("Frame", mainFrame); col4.Size = UDim2.new(0, 310, 1, -40); col4.Position = UDim2.new(1, -330, 0, 20); col4.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Instance.new("UICorner", col4)
-local autoToggle = Instance.new("TextButton", col4); autoToggle.Size = UDim2.new(1, -20, 0, 55); autoToggle.Position = UDim2.new(0, 10, 0, 10); autoToggle.Text = "Auto Count: ON"; autoToggle.BackgroundColor3 = Color3.fromRGB(0, 160, 100); autoToggle.TextColor3 = Color3.new(1,1,1); autoToggle.TextSize = 22; Instance.new("UICorner", autoToggle)
-local craftScroll = Instance.new("ScrollingFrame", col4); craftScroll.Size = UDim2.new(1, -20, 1, -90); craftScroll.Position = UDim2.new(0, 10, 0, 80); craftScroll.BackgroundTransparency = 1; craftScroll.ScrollBarThickness = 6; EnableScrollLock(craftScroll); Instance.new("UIListLayout", craftScroll).Padding = UDim.new(0, 10)
-
-local craftBtns = {}
-for _, name in ipairs(recipeOrder) do
-    local b = Instance.new("TextButton", craftScroll); b.Size = UDim2.new(1, -10, 0, 50); b.BackgroundColor3 = Color3.fromRGB(50, 50, 50); b.Text = "          " .. name .. " (0)"; b.TextSize = 20; b.TextColor3 = Color3.new(1, 1, 1); b.TextXAlignment = Enum.TextXAlignment.Left; Instance.new("UICorner", b)
-    local icon = Instance.new("ImageLabel", b); icon.Size = UDim2.new(0, 35, 0, 35); icon.Position = UDim2.new(0, 8, 0.5, -17.5); icon.Image = GetItemIcon(name); icon.BackgroundTransparency = 1
-    b.MouseButton1Click:Connect(function()
-        local amt = autoCount and CalcMax(name) or tonumber(manualInput.Text) or 1
-        if amt > 0 then ReplicatedStorage.Events.BlenderCommand:InvokeServer("PlaceOrder", {Recipe = name, Count = amt}) end
-    end)
-    craftBtns[name] = b
-end
-
--- [VÒNG LẶP CẬP NHẬT NGẦM (BACKGROUND)]
-task.spawn(function()
-    while task.wait(1) do
-        UpdateBlenderLogic()
-        if mainFrame.Visible then
-            for n, r in pairs(itemRows) do r.Label.Text = n .. ": " .. Fetch(n) end
-            for n, b in pairs(craftBtns) do
-                local c = CalcMax(n); b.Text = "          " .. n .. " (" .. c .. ")"; b.BackgroundColor3 = (c > 0) and Color3.fromRGB(0, 120, 75) or Color3.fromRGB(50, 50, 50)
-            end
-            invScroll.CanvasSize = UDim2.new(0, 0, 0, invListLayout.AbsoluteContentSize.Y + 25)
-        end
-    end
-end)
-
--- [TWEEN & CONTROLS]
+-- [[ TWEEN CORE + TÌM OBJECT THEO TÊN (ĐƯA LÊN TRÊN ĐỂ MỌI TÍNH NĂNG DÙNG CHUNG) ]]
 local currentTween = nil
+local actionBusy = false
+local BLENDER_CF = CFrame.new(-424, 69, 37)
 
 local function TweenTo(cf)
     _G.StopTweening = false
@@ -374,19 +106,20 @@ local function TweenTo(cf)
     if currentTween then currentTween:Cancel() end
 
     local dist = (root.Position - cf.Position).Magnitude
-    if dist < 0.5 then return end
+    if dist < 0.5 then return true end
 
     root.Anchored = true
     
     local tweenInfo = TweenInfo.new(dist/100, Enum.EasingStyle.Linear)
-    currentTween = TweenService:Create(root, tweenInfo, {CFrame = cf})
+    local tw = TweenService:Create(root, tweenInfo, {CFrame = cf})
+    currentTween = tw
     
-    currentTween:Play()
+    tw:Play()
 
     task.spawn(function()
-        while currentTween and currentTween.PlaybackState == Enum.PlaybackState.Playing do
+        while tw.PlaybackState == Enum.PlaybackState.Playing do
             if _G.StopTweening then
-                currentTween:Cancel()
+                tw:Cancel()
                 root.Anchored = false
                 break
             end
@@ -394,63 +127,12 @@ local function TweenTo(cf)
         end
     end)
 
-    currentTween.Completed:Wait()
+    local state = tw.Completed:Wait()
     root.Anchored = false
-    currentTween = nil
+    if currentTween == tw then currentTween = nil end
+    return state == Enum.PlaybackState.Completed and not _G.StopTweening
 end
 
-local function BuildTweenBtn(name, color, func)
-    local b = Instance.new("TextButton", tweenScroll); b.Size = UDim2.new(1, -10, 0, 42); b.Text = name; b.TextSize = 20; b.BackgroundColor3 = color; b.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", b); b.MouseButton1Click:Connect(func); return b
-end
-
-BuildTweenBtn("Blender", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-424, 69, 37)) end)
-BuildTweenBtn("Diamond Mask", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-334, 132, -392)) end)
-BuildTweenBtn("Royal Jelly Shop", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-293.1, 52.2, 68.2)) end)
-BuildTweenBtn("Petal Shop", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-500.5, 51.5, 466.1)) end)
-BuildTweenBtn("Nectar Conserver", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-415.5, 101.0, 343.2)) end)
-BuildTweenBtn("Dapper Shop", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(535.4, 137.8, -319.6)) end)
-BuildTweenBtn("Star Amulet", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(169.3, 72.2, 358.0)) end)
-BuildTweenBtn("Sticker Printer",Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(205.6, 161.7, -194.6)) end)
-BuildTweenBtn("Gifted Bucko Bee", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(298.5, 61.4, 107.1)) end)
-BuildTweenBtn("Diamond Egg", Color3.fromRGB(35, 35, 35), function()
-    local pos = Vector3.new(41.74, 151.06, -531.89)
-    Notify("Teleport", "Đang tới Diamond Egg...")
-    TweenTo(CFrame.new(pos))
-end)
-BuildTweenBtn("Star Jelly", Color3.fromRGB(35, 35, 35), function()
-    local starJellyList = {
-        Vector3.new(-412.99, 19.29, 467.02),
-        Vector3.new(524.51, 151.90, -411.88),
-        Vector3.new(-436.27, 94.32, 49.61),
-        Vector3.new(-481.07, 71.71, -0.26)
-    }
-    
-    task.spawn(function()
-        _G.StopTweening = false
-        Notify("Teleport", "Bắt đầu nhặt chuỗi Star Jelly...")
-        for i, pos in ipairs(starJellyList) do
-            if _G.StopTweening then break end
-            
-            Notify("Star Jelly", "Đang tới điểm " .. i .. "/5")
-            TweenTo(CFrame.new(pos))
-            task.wait(1.5)
-        end
-        if not _G.StopTweening then
-            Notify("Hoàn tất", "Đã thu thập xong Star Jelly!")
-        end
-    end)
-end)
-
-BuildTweenBtn("🛑 STOP TWEEN", Color3.fromRGB(150, 0, 0), function()
-    _G.StopTweening = true
-    if currentTween then currentTween:Cancel() end
-    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-        player.Character.HumanoidRootPart.Anchored = false
-    end
-    Notify("STOP", "Đã dừng toàn bộ quá trình di chuyển!")
-end)
-
--- [[ LOGIC TRÍCH XUẤT CƠ CHẾ TÌM KIẾM THEO TÊN / PATH ]]
 local function ExtractCFrameFromInstance(inst)
     if not inst then return nil end
     if inst:IsA("BasePart") then
@@ -512,6 +194,667 @@ local function FindTargetObject(name)
     return exactMatch or partialMatch
 end
 
+-- Kiểm tra đang đứng gần vị trí chưa
+local function IsNear(cf, radius)
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return false end
+    return (root.Position - cf.Position).Magnitude <= (radius or 15)
+end
+
+-- Tween tới vị trí nếu chưa ở gần (true = đã tới nơi)
+local function EnsureNear(cf, radius)
+    if IsNear(cf, radius) then return true end
+    return TweenTo(cf)
+end
+
+-- Tween tới Blender rồi mới chạy remote
+local function GoBlenderThen(fn)
+    task.spawn(function()
+        if actionBusy then Notify("Busy", "Đang thực hiện thao tác khác, đợi xíu!") return end
+        actionBusy = true
+        local ok = EnsureNear(BLENDER_CF, 12)
+        if ok then
+            pcall(fn)
+        else
+            Notify("Blender", "Di chuyển bị huỷ, không gọi remote!")
+        end
+        actionBusy = false
+    end)
+end
+
+-- Tween tới object (tìm theo tên) rồi mới chạy remote. Trả về true nếu đã chạy.
+local function TweenToNameAndRun(name, fn)
+    local obj = FindTargetObject(name)
+    local cf = obj and ExtractCFrameFromInstance(obj)
+    if not cf then
+        Notify("Thất bại", 'Không tìm thấy: "' .. name .. '"')
+        return false
+    end
+    Notify("Teleport", "Đang tới " .. obj.Name .. "...")
+    local target = cf + Vector3.new(0, 3.5, 0)
+    if not EnsureNear(target, 12) then
+        Notify("Teleport", "Di chuyển bị huỷ, không gọi remote!")
+        return false
+    end
+    pcall(fn)
+    return true
+end
+
+-- [[ CONFIG PER-ACC + AUTO MUA SLOT HIVE ]]
+local CONFIG_FILE = "BSS_Config_" .. player.Name .. ".json" -- mỗi acc 1 file riêng
+
+local slotCfg = {
+    AutoSlot = false,              -- bật/tắt auto mua slot
+    SlotTarget = 40,               -- mua tới bao nhiêu slot (26-50)
+    SlotTweenName = "MountainTop", -- tên object để tween tới trước khi mua
+    CheckInterval = 5,             -- giây giữa mỗi lần kiểm tra
+}
+
+local function SaveConfig()
+    if not writefile then return end
+    pcall(function() writefile(CONFIG_FILE, HttpService:JSONEncode(slotCfg)) end)
+end
+
+local function LoadConfig()
+    if isfile and readfile and isfile(CONFIG_FILE) then
+        local ok, data = pcall(function() return HttpService:JSONDecode(readfile(CONFIG_FILE)) end)
+        if ok and type(data) == "table" then
+            for k, v in pairs(slotCfg) do
+                if type(data[k]) == type(v) then slotCfg[k] = data[k] end
+            end
+        end
+    end
+    SaveConfig() -- tạo file nếu chưa có, bổ sung key còn thiếu
+end
+LoadConfig()
+
+local MAX_SLOTS, BASE_SLOTS = 50, 25
+-- SLOT_PRICE[n] = giá để lên (25 + n) slot
+local SLOT_PRICE = {
+    3000000, 7750000, 14562500, 24057292, 37085938,
+    54774609, 78597363, 110474899, 152902986, 209117953,
+    283309237, 380891931, 508855908, 676212647, 894566712,
+    1327768458, 2375844017, 4554611273, 9296140310, 20132877003,
+    46154052716, 111775127496, 285456003884, 767503162196, 2169203229760,
+}
+
+local function GetHoney()
+    local cs = player:FindFirstChild("CoreStats")
+    local h = cs and cs:FindFirstChild("Honey")
+    return h and h.Value or 0
+end
+
+local function GetMyHive()
+    local hives = Workspace:FindFirstChild("Honeycombs")
+    if not hives then return nil end
+    for _, hive in ipairs(hives:GetChildren()) do
+        local owner = hive:FindFirstChild("Owner")
+        if owner then
+            if owner:IsA("ObjectValue") and owner.Value == player then return hive end
+            if owner:IsA("StringValue") and owner.Value == player.Name then return hive end
+            if owner:IsA("IntValue") and owner.Value == player.UserId then return hive end
+        end
+    end
+    return nil
+end
+
+-- Trả về số slot đã mở (ô có bee + ô trống, không tính ô khoá)
+local function ReadSlots()
+    local hive = GetMyHive()
+    local cells = hive and hive:FindFirstChild("Cells")
+    if not cells then return nil end
+    local slots = 0
+    for _, cell in ipairs(cells:GetChildren()) do
+        local beeVal = cell:FindFirstChild("Bee")
+        if beeVal then
+            local lock = cell:FindFirstChild("CellLocked")
+            if not (lock and lock.Value == true) then slots += 1 end
+        end
+    end
+    return slots
+end
+
+local function NextSlotPrice(slots)
+    return SLOT_PRICE[slots - (BASE_SLOTS - 1)] -- nil nếu đã tối đa
+end
+
+local function FireBuySlot()
+    local ok, err = pcall(function()
+        ReplicatedStorage.Events.ItemPackageEvent:InvokeServer("Purchase", {
+            ["Type"] = "Hive Slot",
+            ["Amount"] = 1,
+            ["Category"] = "HiveSlot"
+        })
+    end)
+    if not ok then warn("[SLOT] Mua lỗi:", err) return false end
+    pcall(function() ReplicatedStorage.Events.RetrievePlayerStats:InvokeServer() end)
+    return true
+end
+
+-- Hàm UI sẽ gán lại để cập nhật nút toggle
+local slotUiRefresh = function() end
+
+local function SetAutoSlot(v)
+    slotCfg.AutoSlot = v
+    SaveConfig()
+    slotUiRefresh()
+end
+
+-- Chạy SAU khi đã tween tới MountainTop: mua liên tục tới khi đủ target hoặc hết honey
+local function BuyUntilTarget()
+    local bought = 0
+    while true do
+        if _G.StopTweening then break end
+        local slots = ReadSlots()
+        local target = math.min(slotCfg.SlotTarget, MAX_SLOTS)
+        if not slots or slots >= target then break end
+        local price = NextSlotPrice(slots)
+        if not price or GetHoney() < price then break end
+
+        local honeyBefore = GetHoney()
+        if not FireBuySlot() then break end
+        task.wait(1.5)
+
+        local newSlots = ReadSlots()
+        if (newSlots and newSlots > slots) or (honeyBefore - GetHoney()) >= price * 0.5 then
+            bought += 1
+        else
+            Notify("Slot", "Mua không thành công, dừng lượt này!")
+            break
+        end
+    end
+    local now = ReadSlots()
+    Notify("Slot", "Mua " .. bought .. " slot. Hiện có " .. tostring(now) .. "/" .. slotCfg.SlotTarget)
+end
+
+-- Vòng lặp nền: chỉ tween đi khi ĐỦ TIỀN mua slot tiếp theo
+task.spawn(function()
+    while true do
+        task.wait(math.max(1, slotCfg.CheckInterval))
+        if slotCfg.AutoSlot and not actionBusy then
+            local slots = ReadSlots()
+            local target = math.min(slotCfg.SlotTarget, MAX_SLOTS)
+            if slots and slots < target then
+                local price = NextSlotPrice(slots)
+                if price and GetHoney() >= price then
+                    actionBusy = true
+                    local ok = TweenToNameAndRun(slotCfg.SlotTweenName, BuyUntilTarget)
+                    actionBusy = false
+                    if not ok then
+                        -- bị STOP hoặc không tìm thấy object: tắt toggle để khỏi lặp
+                        SetAutoSlot(false)
+                        Notify("Slot", "Đã tắt Auto Slot (tween thất bại/bị huỷ)")
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- [DỌN DẸP UI CŨ]
+if playerGui:FindFirstChild("IntegratedUI") then playerGui.IntegratedUI:Destroy() end
+
+local screenGui = Instance.new("ScreenGui", playerGui)
+screenGui.Name = "IntegratedUI"
+screenGui.ResetOnSpawn = false
+
+-- [NÚT MỞ MENU]
+local mainToggle = Instance.new("TextButton", screenGui)
+mainToggle.Size = UDim2.new(0, 180, 0, 50); mainToggle.Position = UDim2.new(1, -200, 0, 20); mainToggle.BackgroundColor3 = Color3.fromRGB(30, 30, 30); mainToggle.Text = "OPEN MENU"; mainToggle.TextColor3 = Color3.new(1, 1, 1); mainToggle.TextSize = 24
+Instance.new("UICorner", mainToggle).CornerRadius = UDim.new(0, 10)
+Instance.new("UIStroke", mainToggle).Color = Color3.fromRGB(0, 255, 120)
+
+-- [KHUNG CHÍNH]
+local mainFrame = Instance.new("Frame", screenGui)
+mainFrame.Size = UDim2.new(0, 1250, 0, 650); mainFrame.AnchorPoint = Vector2.new(0.5, 0.5); mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0); mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20); mainFrame.Visible = false; mainFrame.Active = true; mainFrame.Draggable = true 
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 15)
+local masterScale = Instance.new("UIScale", mainFrame); masterScale.Scale = currentScale
+
+local function EnableScrollLock(scrollFrame)
+    scrollFrame.MouseEnter:Connect(function() mainFrame.Draggable = false end)
+    scrollFrame.MouseLeave:Connect(function() mainFrame.Draggable = true end)
+end
+
+-- [COL 1: INVENTORY]
+local col1 = Instance.new("Frame", mainFrame)
+col1.Size = UDim2.new(0, 260, 1, -40); col1.Position = UDim2.new(0, 20, 0, 20); col1.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Instance.new("UICorner", col1)
+local invHeader = Instance.new("TextLabel", col1); invHeader.Size = UDim2.new(1, 0, 0, 45); invHeader.Text = "INVENTORY"; invHeader.TextSize = 26; invHeader.TextColor3 = Color3.fromRGB(255, 200, 0); invHeader.BackgroundTransparency = 1
+local searchBar = Instance.new("TextBox", col1); searchBar.Size = UDim2.new(1, -20, 0, 40); searchBar.Position = UDim2.new(0, 10, 0, 55); searchBar.PlaceholderText = "Search..."; searchBar.TextSize = 22; searchBar.BackgroundColor3 = Color3.fromRGB(40, 40, 40); searchBar.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", searchBar)
+local invScroll = Instance.new("ScrollingFrame", col1); invScroll.Size = UDim2.new(1, -10, 1, -120); invScroll.Position = UDim2.new(0, 5, 0, 105); invScroll.BackgroundTransparency = 1; invScroll.ScrollBarThickness = 6; EnableScrollLock(invScroll); invScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+local invListLayout = Instance.new("UIListLayout", invScroll); invListLayout.Padding = UDim.new(0, 10)
+
+local itemRows = {}
+for _, name in ipairs(inventoryItems) do
+    local r = Instance.new("Frame", invScroll); r.Size = UDim2.new(1, 0, 0, 45); r.BackgroundTransparency = 1
+    local icon = Instance.new("ImageLabel", r); icon.Size = UDim2.new(0, 38, 0, 38); icon.Position = UDim2.new(0, 5, 0.5, -19); icon.Image = GetItemIcon(name); icon.BackgroundTransparency = 1
+    local l = Instance.new("TextLabel", r); l.Size = UDim2.new(1, -55, 1, 0); l.Position = UDim2.new(0, 50, 0, 0); l.BackgroundTransparency = 1; l.Text = name .. ": 0"; l.TextSize = 22; l.TextColor3 = Color3.new(1, 1, 1); l.TextXAlignment = Enum.TextXAlignment.Left; itemRows[name] = {Frame = r, Label = l}
+end
+
+-- [COL 2: TELEPORT]
+local col2 = Instance.new("Frame", mainFrame); col2.Size = UDim2.new(0, 230, 1, -40); col2.Position = UDim2.new(0, 300, 0, 20); col2.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Instance.new("UICorner", col2)
+local tweenScroll = Instance.new("ScrollingFrame", col2); tweenScroll.Size = UDim2.new(1, -10, 1, -20); tweenScroll.Position = UDim2.new(0, 5, 0, 10); tweenScroll.BackgroundTransparency = 1; tweenScroll.ScrollBarThickness = 6; EnableScrollLock(tweenScroll); Instance.new("UIListLayout", tweenScroll).Padding = UDim.new(0, 8)
+
+-- [COL 3: CONTROLS & CHECK BLENDER]
+local col3 = Instance.new("Frame", mainFrame); col3.Size = UDim2.new(0, 320, 1, -40); col3.Position = UDim2.new(0, 550, 0, 20); col3.BackgroundTransparency = 1
+local manualInput = Instance.new("TextBox", col3); manualInput.Size = UDim2.new(1, -20, 0, 55); manualInput.PlaceholderText = "Manual Count"; manualInput.TextSize = 24; manualInput.BackgroundColor3 = Color3.fromRGB(50, 50, 50); manualInput.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", manualInput)
+local resLabel = Instance.new("TextLabel", col3); resLabel.Size = UDim2.new(1, 0, 0, 45); resLabel.Position = UDim2.new(0, 0, 0, 65); resLabel.Text = "Result: 0 Mooncharms"; resLabel.TextSize = 22; resLabel.TextColor3 = Color3.new(0, 1, 1); resLabel.BackgroundTransparency = 1
+
+-- [SLOT AUTO BUY UI: textbox target + toggle]
+local slotBox = Instance.new("TextBox", col3)
+slotBox.Size = UDim2.new(0.5, -15, 0, 55); slotBox.Position = UDim2.new(0, 10, 0, 118)
+slotBox.PlaceholderText = "Target slot (26-50)"; slotBox.Text = tostring(slotCfg.SlotTarget)
+slotBox.TextSize = 18; slotBox.BackgroundColor3 = Color3.fromRGB(50, 50, 50); slotBox.TextColor3 = Color3.new(1, 1, 1)
+slotBox.ClearTextOnFocus = false
+Instance.new("UICorner", slotBox)
+
+local slotToggle = Instance.new("TextButton", col3)
+slotToggle.Size = UDim2.new(0.5, -15, 0, 55); slotToggle.Position = UDim2.new(0.5, 5, 0, 118)
+slotToggle.TextSize = 18; slotToggle.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", slotToggle)
+
+slotUiRefresh = function()
+    slotToggle.Text = slotCfg.AutoSlot and "Auto Slot: ON" or "Auto Slot: OFF"
+    slotToggle.BackgroundColor3 = slotCfg.AutoSlot and Color3.fromRGB(0, 160, 100) or Color3.fromRGB(60, 60, 60)
+end
+slotUiRefresh()
+
+slotBox.FocusLost:Connect(function()
+    local v = tonumber(slotBox.Text)
+    if v then
+        v = math.clamp(math.floor(v), BASE_SLOTS + 1, MAX_SLOTS)
+        slotCfg.SlotTarget = v
+        SaveConfig()
+    end
+    slotBox.Text = tostring(slotCfg.SlotTarget)
+end)
+
+slotToggle.MouseButton1Click:Connect(function()
+    SetAutoSlot(not slotCfg.AutoSlot)
+    Notify("Slot", slotCfg.AutoSlot and ("Bật: mua tới " .. slotCfg.SlotTarget .. " slot") or "Đã tắt Auto Slot")
+end)
+
+local function BuildControlBtn(text, y, color, func)
+    local b = Instance.new("TextButton", col3); b.Size = UDim2.new(1, -20, 0, 50); b.Position = UDim2.new(0, 10, 0, y); b.Text = text; b.TextSize = 22; b.BackgroundColor3 = color; b.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", b); b.MouseButton1Click:Connect(func)
+end
+
+BuildControlBtn("STOP BLENDER", 185, Color3.fromRGB(150, 0, 0), function()
+    GoBlenderThen(function()
+        ReplicatedStorage.Events.BlenderCommand:InvokeServer("StopOrder")
+    end)
+end)
+BuildControlBtn("FINISH BY TICKETS", 245, Color3.fromRGB(0, 120, 0), function()
+    GoBlenderThen(function()
+        ReplicatedStorage.Events.BlenderCommand:InvokeServer("SpeedUpOrder")
+    end)
+end)
+
+-- [ĐỌC CHỈ SỐ "NEW" TỪ POPUP MOON AMULET]
+local function CleanText(t)
+    return (tostring(t):gsub("<[^>]+>", ""))
+end
+
+local function GetPath(o)
+    local p = o.Name
+    local cur = o.Parent
+    while cur and cur ~= game do
+        p = cur.Name .. "." .. p
+        cur = cur.Parent
+    end
+    return p
+end
+
+local function GetNewAmuletStats()
+    local replaceBtn
+    for _, o in ipairs(playerGui:GetDescendants()) do
+        if (o:IsA("TextButton") or o:IsA("TextLabel")) and not o:IsDescendantOf(screenGui) then
+            if CleanText(o.Text):lower():gsub("%s", "") == "replace" then
+                replaceBtn = o
+                break
+            end
+        end
+    end
+    if not replaceBtn then return nil end
+
+    local cands = {}
+    local root = replaceBtn
+    for _ = 1, 6 do
+        root = root.Parent
+        if not root or root == playerGui then break end
+        cands = {}
+        for _, o in ipairs(root:GetDescendants()) do
+            if o:IsA("TextLabel") and CleanText(o.Text):match("^%s*%+") then
+                table.insert(cands, o)
+            end
+        end
+        if #cands >= 2 then break end
+    end
+    if #cands == 0 then return nil end
+
+    -- Cột New nằm bên phải => label có X lớn nhất
+    local newLabel = cands[1]
+    for _, l in ipairs(cands) do
+        if l.AbsolutePosition.X > newLabel.AbsolutePosition.X then newLabel = l end
+    end
+    print("[AMULET] Label NEW:", GetPath(newLabel))
+
+    local txt = CleanText(newLabel.Text):match("^%s*(.-)%s*$")
+    return "\n" .. txt
+end
+
+local function ClaimAmulet(stats)
+    local claimArgs = {
+        [1] = "Moon",
+        [2] = "Moon Amulet",
+        [3] = stats
+    }
+    local ok, err = pcall(function()
+        ReplicatedStorage.Events.ClientAcceptAmulet:FireServer(unpack(claimArgs))
+    end)
+    if ok then
+        print("[AMULET] Đã Claim:", stats)
+        Notify("Moon Amulet", "Đã Claim: " .. stats:gsub("\n", " | "))
+    else
+        warn("[AMULET] Claim lỗi:", err)
+        Notify("Moon Amulet", "Claim lỗi: " .. tostring(err))
+    end
+end
+
+BuildControlBtn("Take moon amulet", 305, Color3.fromRGB(0, 120, 180), function()
+    local moonCount = Fetch("MoonCharm")
+    if moonCount >= 1100 then
+        task.spawn(function()
+            if actionBusy then Notify("Busy", "Đang thực hiện thao tác khác, đợi xíu!") return end
+            actionBusy = true
+            TweenToNameAndRun("Moon Amulet Generator", function()
+                -- 1. Vòng lặp lấy amulet
+                for i = 1, 11 do
+                    ReplicatedStorage:WaitForChild("Events"):WaitForChild("ToyEvent"):FireServer("Moon Amulet Generator")
+                    task.wait(0.5)
+                end
+
+                -- 2. Chờ popup hiện rồi đọc chỉ số New (tối đa 5 giây)
+                local newStats
+                for _ = 1, 10 do
+                    newStats = GetNewAmuletStats()
+                    if newStats then break end
+                    task.wait(0.5)
+                end
+
+                if not newStats then
+                    newStats = "\n+250,000 Capacity\n+7% Bond From Treats\n+101% Pineapple Patch Pollen"
+                    Notify("Moon Amulet", "Không đọc được chỉ số New, dùng chuỗi mặc định!")
+                end
+
+                -- 3. Claim với chỉ số New vừa đọc
+                ClaimAmulet(newStats)
+            end)
+            actionBusy = false
+        end)
+    else
+        Notify("Moon Amulet", "Thiếu Moon Charm! (Cần 1100)")
+    end
+end)
+
+-- NÚT MUA 3 PLANTER (tween tới từng planter theo tên rồi mới mua)
+BuildControlBtn("Buy 3 essential planter", 365, Color3.fromRGB(200, 100, 0), function()
+    task.spawn(function()
+        if actionBusy then Notify("Busy", "Đang thực hiện thao tác khác, đợi xíu!") return end
+        actionBusy = true
+
+        local function getHoney()
+            if player and player:FindFirstChild("CoreStats") and player.CoreStats:FindFirstChild("Honey") then
+                return player.CoreStats.Honey.Value
+            end
+            return 0
+        end
+
+        local function buyPlanter(planterType, searchName)
+            TweenToNameAndRun(searchName, function()
+                local args = {
+                    [1] = "Purchase",
+                    [2] = {
+                        ["Type"] = planterType,
+                        ["Amount"] = 1,
+                        ["Category"] = "Eggs"
+                    }
+                }
+                game:GetService("ReplicatedStorage").Events.ItemPackageEvent:InvokeServer(unpack(args))
+            end)
+            task.wait(1.5)
+        end
+
+        local myHoney = getHoney()
+
+        -- 1. Check & Mua Blue Clay Planter
+        if myHoney >= 10000000 and Fetch("MagicBean") >= 5 and Fetch("BlueExtract") >= 15 and Fetch("SoftWax") >= 20 then
+            Notify("Planter", "Đang mua Blue Clay Planter...")
+            buyPlanter("Blue ClayPlanter", "Blue ClayPlanter")
+            myHoney = getHoney()
+        else
+            Notify("Planter", "Bỏ qua Blue Clay Planter (thiếu Honey hoặc Nguyên liệu)")
+            task.wait(0.5)
+        end
+
+        if _G.StopTweening then actionBusy = false return end
+
+        -- 2. Check & Mua Red Clay Planter
+        if myHoney >= 10000000 and Fetch("MagicBean") >= 5 and Fetch("RedExtract") >= 15 and Fetch("SoftWax") >= 20 then
+            Notify("Planter", "Đang mua Red Clay Planter...")
+            buyPlanter("Red ClayPlanter", "Red ClayPlanter")
+            myHoney = getHoney()
+        else
+            Notify("Planter", "Bỏ qua Red Clay Planter (thiếu Honey hoặc Nguyên liệu)")
+            task.wait(0.5)
+        end
+
+        if _G.StopTweening then actionBusy = false return end
+
+        -- 3. Check & Mua Tacky Planter
+        if myHoney >= 50000000 and Fetch("MagicBean") >= 10 and Fetch("PurplePotion") >= 1 and Fetch("HardWax") >= 5 and Fetch("SoftWax") >= 20 then
+            Notify("Planter", "Đang mua Tacky Planter...")
+            buyPlanter("TackyPlanter", "TackyPlanter")
+        else
+            Notify("Planter", "Bỏ qua Tacky Planter (thiếu Honey hoặc Nguyên liệu)")
+        end
+
+        actionBusy = false
+    end)
+end)
+
+-- [[ KHU VỰC TÌM KIẾM PATH / TÊN VÀ TWEEN (Y = 425) ]]
+local customSearchBox = Instance.new("TextBox", col3)
+customSearchBox.Size = UDim2.new(1, -150, 0, 48)
+customSearchBox.Position = UDim2.new(0, 10, 0, 425)
+customSearchBox.PlaceholderText = 'Nhập tên hoặc path ["..."]'
+customSearchBox.Text = ""
+customSearchBox.TextSize = 15
+customSearchBox.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+customSearchBox.TextColor3 = Color3.new(1, 1, 1)
+customSearchBox.ClearTextOnFocus = false
+Instance.new("UICorner", customSearchBox).CornerRadius = UDim.new(0, 8)
+
+customSearchBox.Focused:Connect(function()
+    customSearchBox.Text = ""
+end)
+
+local customTweenBtn = Instance.new("TextButton", col3)
+customTweenBtn.Size = UDim2.new(0, 68, 0, 48)
+customTweenBtn.Position = UDim2.new(1, -135, 0, 425)
+customTweenBtn.Text = "TWEEN"
+customTweenBtn.TextSize = 15
+customTweenBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 85)
+customTweenBtn.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", customTweenBtn).CornerRadius = UDim.new(0, 8)
+
+local customStopBtn = Instance.new("TextButton", col3)
+customStopBtn.Size = UDim2.new(0, 52, 0, 48)
+customStopBtn.Position = UDim2.new(1, -62, 0, 425)
+customStopBtn.Text = "STOP"
+customStopBtn.TextSize = 14
+customStopBtn.BackgroundColor3 = Color3.fromRGB(160, 35, 35)
+customStopBtn.TextColor3 = Color3.new(1, 1, 1)
+Instance.new("UICorner", customStopBtn).CornerRadius = UDim.new(0, 8)
+
+customStopBtn.MouseButton1Click:Connect(function()
+    _G.StopTweening = true
+    if currentTween then currentTween:Cancel() end
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character.HumanoidRootPart.Anchored = false
+    end
+    Notify("STOP", "Đã dừng toàn bộ di chuyển!")
+end)
+
+-- [[ UI CHECK BLENDER (Y = 485) ]]
+local bFrame = Instance.new("Frame", col3); bFrame.Size = UDim2.new(1, -20, 0, 150); bFrame.Position = UDim2.new(0, 10, 0, 485); bFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10); Instance.new("UICorner", bFrame)
+local bStroke = Instance.new("UIStroke", bFrame); bStroke.Color = Color3.fromRGB(0, 160, 255); bStroke.Thickness = 2
+local bIcon = Instance.new("ImageLabel", bFrame); bIcon.Size = UDim2.new(0, 50, 0, 50); bIcon.Position = UDim2.new(0, 10, 0, 10); bIcon.BackgroundTransparency = 1
+local bName = Instance.new("TextLabel", bFrame); bName.Size = UDim2.new(1, -70, 0, 25); bName.Position = UDim2.new(0, 65, 0, 10); bName.Text = "BLENDER: IDLE"; bName.TextColor3 = Color3.new(1,1,1); bName.TextXAlignment = Enum.TextXAlignment.Left; bName.BackgroundTransparency = 1; bName.TextSize = 20
+local bProgText = Instance.new("TextLabel", bFrame); bProgText.Size = UDim2.new(1, -70, 0, 20); bProgText.Position = UDim2.new(0, 65, 0, 35); bProgText.Text = "Progress: 0 / 0"; bProgText.TextColor3 = Color3.fromRGB(180, 180, 180); bProgText.TextXAlignment = Enum.TextXAlignment.Left; bProgText.BackgroundTransparency = 1; bProgText.TextSize = 16
+local bBarBG = Instance.new("Frame", bFrame); bBarBG.Size = UDim2.new(1, -20, 0, 12); bBarBG.Position = UDim2.new(0, 10, 0, 85); bBarBG.BackgroundColor3 = Color3.fromRGB(40, 40, 40); Instance.new("UICorner", bBarBG)
+local bBarFill = Instance.new("Frame", bBarBG); bBarFill.Size = UDim2.new(0, 0, 1, 0); bBarFill.BackgroundColor3 = Color3.fromRGB(0, 255, 120); Instance.new("UICorner", bBarFill)
+local bTime = Instance.new("TextLabel", bFrame); bTime.Size = UDim2.new(1, -20, 0, 30); bTime.Position = UDim2.new(0, 10, 0, 110); bTime.Text = "Time Left: --:--"; bTime.TextColor3 = Color3.fromRGB(0, 255, 255); bTime.BackgroundTransparency = 1; bTime.TextSize = 18
+local bTicketHint = Instance.new("TextLabel", bFrame); bTicketHint.Size = UDim2.new(1, -20, 0, 20); bTicketHint.Position = UDim2.new(0, 10, 0, 70); bTicketHint.Text = ""; bTicketHint.TextColor3 = Color3.fromRGB(255, 255, 100); bTicketHint.BackgroundTransparency = 1; bTicketHint.TextSize = 14; bTicketHint.TextXAlignment = Enum.TextXAlignment.Right
+
+-- [HÀM CẬP NHẬT BLENDER CHÍNH & FIRE SERVER]
+local function UpdateBlenderLogic()
+    -- Chỉ gọi remote khi đang đứng gần Blender (không tự kéo nhân vật mỗi giây)
+    if IsNear(BLENDER_CF, 30) then
+        pcall(function()
+            ReplicatedStorage.Events.ToyEvent:FireServer("Blender")
+        end)
+    end
+
+    local fullStats = ClientStatCache:Get()
+    local state = fullStats and fullStats.BlenderState 
+    
+    if not state or not state.Recipe or state.Recipe == "" then
+        bName.Text = "BLENDER: EMPTY"; bProgText.Text = "Ready to craft"; bTime.Text = "Status: Idle"; bTicketHint.Text = ""; bBarFill.Size = UDim2.new(0,0,1,0); bIcon.Image = ""; bStroke.Color = Color3.fromRGB(60,60,60)
+        notifiedFinish = false
+        return
+    end
+
+    local recipeData = BlenderRecipes.Get(state.Recipe)
+    if not recipeData then return end
+    
+    local playTimeAtLoad = fullStats.PlaytimeAtLoad or 0
+    local loadTime = fullStats.LoadTime or 0
+    local offlineTime = fullStats.OfflineProgressTime or 0
+    local currentTime = OsTime() - loadTime
+    local timeElapsed = (playTimeAtLoad + offlineTime + currentTime) - state.StartTime
+    
+    local totalReqTime = state.Count * recipeData.Time
+    local timeLeft = math.max(0, totalReqTime - timeElapsed)
+    local rawProg = math.clamp(timeElapsed / totalReqTime, 0, 1)
+    local doneCount = math.floor(rawProg * state.Count)
+
+    local ticketPrice = math.ceil((state.Count - math.floor(math.floor(rawProg * state.Count) / recipeData.AutoCompletePerTicket) * recipeData.AutoCompletePerTicket) / recipeData.AutoCompletePerTicket)
+    if ticketPrice < 0 then ticketPrice = 0 end
+
+    bName.Text = "CRAFTING: " .. tostring(state.Recipe)
+    bProgText.Text = "Progress: " .. doneCount .. " / " .. state.Count
+    bIcon.Image = GetItemIcon(state.Recipe)
+    bBarFill.Size = UDim2.new(rawProg, 0, 1, 0)
+    bTicketHint.Text = ticketPrice > 0 and ("Speed Up: " .. ticketPrice .. " Tickets") or ""
+    bStroke.Color = Color3.fromRGB(0, 160, 255)
+
+    if timeLeft > 0 then
+        bTime.Text = "Time Left: " .. TimeString(timeLeft); bTime.TextColor3 = Color3.fromRGB(0, 255, 255)
+    else
+        bTime.Text = "STATUS: FINISHED!"; bTime.TextColor3 = Color3.fromRGB(0, 255, 0)
+        if not notifiedFinish then
+            Notify("Blender Done!", "Vật phẩm " .. state.Recipe .. " đã hoàn thành!")
+            notifiedFinish = true
+        end
+    end
+end
+
+-- [COL 4: AUTO CRAFT]
+local col4 = Instance.new("Frame", mainFrame); col4.Size = UDim2.new(0, 310, 1, -40); col4.Position = UDim2.new(1, -330, 0, 20); col4.BackgroundColor3 = Color3.fromRGB(15, 15, 15); Instance.new("UICorner", col4)
+local autoToggle = Instance.new("TextButton", col4); autoToggle.Size = UDim2.new(1, -20, 0, 55); autoToggle.Position = UDim2.new(0, 10, 0, 10); autoToggle.Text = "Auto Count: ON"; autoToggle.BackgroundColor3 = Color3.fromRGB(0, 160, 100); autoToggle.TextColor3 = Color3.new(1,1,1); autoToggle.TextSize = 22; Instance.new("UICorner", autoToggle)
+local craftScroll = Instance.new("ScrollingFrame", col4); craftScroll.Size = UDim2.new(1, -20, 1, -90); craftScroll.Position = UDim2.new(0, 10, 0, 80); craftScroll.BackgroundTransparency = 1; craftScroll.ScrollBarThickness = 6; EnableScrollLock(craftScroll); Instance.new("UIListLayout", craftScroll).Padding = UDim.new(0, 10)
+
+local craftBtns = {}
+for _, name in ipairs(recipeOrder) do
+    local b = Instance.new("TextButton", craftScroll); b.Size = UDim2.new(1, -10, 0, 50); b.BackgroundColor3 = Color3.fromRGB(50, 50, 50); b.Text = "          " .. name .. " (0)"; b.TextSize = 20; b.TextColor3 = Color3.new(1, 1, 1); b.TextXAlignment = Enum.TextXAlignment.Left; Instance.new("UICorner", b)
+    local icon = Instance.new("ImageLabel", b); icon.Size = UDim2.new(0, 35, 0, 35); icon.Position = UDim2.new(0, 8, 0.5, -17.5); icon.Image = GetItemIcon(name); icon.BackgroundTransparency = 1
+    b.MouseButton1Click:Connect(function()
+        -- Tween tới Blender trước, tới nơi mới tính số lượng & gọi remote
+        GoBlenderThen(function()
+            local amt = autoCount and CalcMax(name) or tonumber(manualInput.Text) or 1
+            if amt > 0 then ReplicatedStorage.Events.BlenderCommand:InvokeServer("PlaceOrder", {Recipe = name, Count = amt}) end
+        end)
+    end)
+    craftBtns[name] = b
+end
+
+-- [VÒNG LẶP CẬP NHẬT NGẦM (BACKGROUND)]
+task.spawn(function()
+    while task.wait(1) do
+        UpdateBlenderLogic()
+        if mainFrame.Visible then
+            for n, r in pairs(itemRows) do r.Label.Text = n .. ": " .. Fetch(n) end
+            for n, b in pairs(craftBtns) do
+                local c = CalcMax(n); b.Text = "          " .. n .. " (" .. c .. ")"; b.BackgroundColor3 = (c > 0) and Color3.fromRGB(0, 120, 75) or Color3.fromRGB(50, 50, 50)
+            end
+            invScroll.CanvasSize = UDim2.new(0, 0, 0, invListLayout.AbsoluteContentSize.Y + 25)
+        end
+    end
+end)
+
+-- [TWEEN BUTTONS]
+local function BuildTweenBtn(name, color, func)
+    local b = Instance.new("TextButton", tweenScroll); b.Size = UDim2.new(1, -10, 0, 42); b.Text = name; b.TextSize = 20; b.BackgroundColor3 = color; b.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", b); b.MouseButton1Click:Connect(func); return b
+end
+
+BuildTweenBtn("Blender", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-424, 69, 37)) end)
+BuildTweenBtn("Diamond Mask", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-334, 132, -392)) end)
+BuildTweenBtn("Royal Jelly Shop", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-293.1, 52.2, 68.2)) end)
+BuildTweenBtn("Petal Shop", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-500.5, 51.5, 466.1)) end)
+BuildTweenBtn("Nectar Conserver", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(-415.5, 101.0, 343.2)) end)
+BuildTweenBtn("Dapper Shop", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(535.4, 137.8, -319.6)) end)
+BuildTweenBtn("Star Amulet", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(169.3, 72.2, 358.0)) end)
+BuildTweenBtn("Sticker Printer",Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(205.6, 161.7, -194.6)) end)
+BuildTweenBtn("Gifted Bucko Bee", Color3.fromRGB(35, 35, 35), function() TweenTo(CFrame.new(298.5, 61.4, 107.1)) end)
+BuildTweenBtn("Diamond Egg", Color3.fromRGB(35, 35, 35), function()
+    local pos = Vector3.new(41.74, 151.06, -531.89)
+    Notify("Teleport", "Đang tới Diamond Egg...")
+    TweenTo(CFrame.new(pos))
+end)
+BuildTweenBtn("Star Jelly", Color3.fromRGB(35, 35, 35), function()
+    local starJellyList = {
+        Vector3.new(-412.99, 19.29, 467.02),
+        Vector3.new(524.51, 151.90, -411.88),
+        Vector3.new(-436.27, 94.32, 49.61),
+        Vector3.new(-481.07, 71.71, -0.26)
+    }
+    
+    task.spawn(function()
+        _G.StopTweening = false
+        Notify("Teleport", "Bắt đầu nhặt chuỗi Star Jelly...")
+        for i, pos in ipairs(starJellyList) do
+            if _G.StopTweening then break end
+            
+            Notify("Star Jelly", "Đang tới điểm " .. i .. "/5")
+            TweenTo(CFrame.new(pos))
+            task.wait(1.5)
+        end
+        if not _G.StopTweening then
+            Notify("Hoàn tất", "Đã thu thập xong Star Jelly!")
+        end
+    end)
+end)
+
+BuildTweenBtn("🛑 STOP TWEEN", Color3.fromRGB(150, 0, 0), function()
+    _G.StopTweening = true
+    if currentTween then currentTween:Cancel() end
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character.HumanoidRootPart.Anchored = false
+    end
+    Notify("STOP", "Đã dừng toàn bộ quá trình di chuyển!")
+end)
+
+-- [[ TÌM KIẾM THEO TÊN / PATH ]]
 local function ProcessUniversalTween()
     local raw = customSearchBox.Text
     if raw == "" then
