@@ -208,14 +208,7 @@ local function EnsureNear(cf, radius)
     return TweenTo(cf)
 end
 
--- Cập nhật blender đúng 1 lần (chỉ gọi sau khi craft / end craft / finish tickets)
-local function RefreshBlender()
-    pcall(function()
-        ReplicatedStorage.Events.ToyEvent:FireServer("Blender")
-    end)
-end
-
--- Tween tới Blender rồi mới chạy remote, xong thì cập nhật blender 1 lần
+-- Tween tới Blender rồi mới chạy remote
 local function GoBlenderThen(fn)
     task.spawn(function()
         if actionBusy then Notify("Busy", "Đang thực hiện thao tác khác, đợi xíu!") return end
@@ -223,8 +216,6 @@ local function GoBlenderThen(fn)
         local ok = EnsureNear(BLENDER_CF, 12)
         if ok then
             pcall(fn)
-            task.wait(0.5)
-            RefreshBlender()
         else
             Notify("Blender", "Di chuyển bị huỷ, không gọi remote!")
         end
@@ -513,42 +504,83 @@ local function GetPath(o)
     return p
 end
 
+local function IsVisibleGui(o)
+    local cur = o
+    while cur and cur ~= playerGui do
+        if cur:IsA("GuiObject") and not cur.Visible then return false end
+        if cur:IsA("ScreenGui") and not cur.Enabled then return false end
+        cur = cur.Parent
+    end
+    return true
+end
+
 local function GetNewAmuletStats()
-    local replaceBtn
+    -- 1. Tìm nút "Replace" / "Keep Old" đang hiển thị
+    local anchor
     for _, o in ipairs(playerGui:GetDescendants()) do
         if (o:IsA("TextButton") or o:IsA("TextLabel")) and not o:IsDescendantOf(screenGui) then
-            if CleanText(o.Text):lower():gsub("%s", "") == "replace" then
-                replaceBtn = o
+            local t = CleanText(o.Text):lower():gsub("%s", "")
+            if (t == "replace" or t == "keepold") and IsVisibleGui(o) then
+                anchor = o
                 break
             end
         end
     end
-    if not replaceBtn then return nil end
+    if not anchor then return nil end
 
-    local cands = {}
-    local root = replaceBtn
-    for _ = 1, 6 do
+    -- 2. Đi ngược lên tới khi gom được label chỉ số ở ít nhất 2 cột (Old + New)
+    local root, cands = anchor, {}
+    for _ = 1, 8 do
         root = root.Parent
         if not root or root == playerGui then break end
         cands = {}
+        local minX, maxX = math.huge, -math.huge
         for _, o in ipairs(root:GetDescendants()) do
-            if o:IsA("TextLabel") and CleanText(o.Text):match("^%s*%+") then
-                table.insert(cands, o)
+            if o:IsA("TextLabel") and not o:IsDescendantOf(screenGui) and IsVisibleGui(o) then
+                if CleanText(o.Text):find("%+%s*%d") then
+                    table.insert(cands, o)
+                    local cx = o.AbsolutePosition.X + o.AbsoluteSize.X / 2
+                    if cx < minX then minX = cx end
+                    if cx > maxX then maxX = cx end
+                end
             end
         end
-        if #cands >= 2 then break end
+        if #cands >= 2 and (maxX - minX) > 20 then break end
     end
-    if #cands == 0 then return nil end
 
-    -- Cột New nằm bên phải => label có X lớn nhất
-    local newLabel = cands[1]
+    if #cands == 0 then
+        print("[AMULET] Thấy nút Replace nhưng không có label chỉ số nào. Các label đang hiện trong popup:")
+        if root then
+            for _, o in ipairs(root:GetDescendants()) do
+                if o:IsA("TextLabel") and IsVisibleGui(o) and CleanText(o.Text) ~= "" then
+                    print(string.format("  %s | X=%d | %q", GetPath(o), o.AbsolutePosition.X, CleanText(o.Text)))
+                end
+            end
+        end
+        return nil
+    end
+
+    -- 3. Cột New = cột nằm bên phải nhất. Lấy mọi label cùng cột đó, xếp từ trên xuống
+    local newCX = -math.huge
     for _, l in ipairs(cands) do
-        if l.AbsolutePosition.X > newLabel.AbsolutePosition.X then newLabel = l end
+        local cx = l.AbsolutePosition.X + l.AbsoluteSize.X / 2
+        if cx > newCX then newCX = cx end
     end
-    print("[AMULET] Label NEW:", GetPath(newLabel))
+    local col = {}
+    for _, l in ipairs(cands) do
+        local cx = l.AbsolutePosition.X + l.AbsoluteSize.X / 2
+        if math.abs(cx - newCX) <= 40 then table.insert(col, l) end
+    end
+    table.sort(col, function(a, b) return a.AbsolutePosition.Y < b.AbsolutePosition.Y end)
 
-    local txt = CleanText(newLabel.Text):match("^%s*(.-)%s*$")
-    return "\n" .. txt
+    local lines = {}
+    for _, l in ipairs(col) do
+        print("[AMULET] Label NEW:", GetPath(l), string.format("%q", CleanText(l.Text)))
+        local t = CleanText(l.Text):gsub("\r", ""):match("^%s*(.-)%s*$")
+        if t ~= "" then table.insert(lines, t) end
+    end
+    if #lines == 0 then return nil end
+    return "\n" .. table.concat(lines, "\n")
 end
 
 local function ClaimAmulet(stats)
@@ -582,9 +614,9 @@ BuildControlBtn("Take moon amulet", 305, Color3.fromRGB(0, 120, 180), function()
                     task.wait(0.5)
                 end
 
-                -- 2. Chờ popup hiện rồi đọc chỉ số New (tối đa 5 giây)
+                -- 2. Chờ popup hiện rồi đọc chỉ số New (tối đa 10 giây)
                 local newStats
-                for _ = 1, 10 do
+                for _ = 1, 20 do
                     newStats = GetNewAmuletStats()
                     if newStats then break end
                     task.wait(0.5)
@@ -727,7 +759,10 @@ local bTicketHint = Instance.new("TextLabel", bFrame); bTicketHint.Size = UDim2.
 
 -- [HÀM CẬP NHẬT BLENDER CHÍNH & FIRE SERVER]
 local function UpdateBlenderLogic()
-    -- Chỉ đọc dữ liệu local từ ClientStatCache, KHÔNG gọi remote lên server
+    pcall(function()
+        ReplicatedStorage.Events.ToyEvent:FireServer("Blender")
+    end)
+
     local fullStats = ClientStatCache:Get()
     local state = fullStats and fullStats.BlenderState 
     
