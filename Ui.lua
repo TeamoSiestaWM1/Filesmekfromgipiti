@@ -947,7 +947,7 @@ local function applyFont(p)
 end
 applyFont(screenGui)
 
-getgenv().Settings = { HideGlitchFX = true, HideOtherBees = true, TRequests = true, PollenTextLarge = false, PollenPopUps = false, MusicMuted = true }
+getgenv().Settings = { HideGlitchFX = true, HideOtherBees = true, TRequests = true, PollenTextLarge = false, PollenPopUps = false, MusicMuted = true, EggMenuGridView = true }
 for k, v in pairs(getgenv().Settings) do
     pcall(function() ReplicatedStorage.Events.PlayerSettingsEvent:FireServer(k, v) end)
 end
