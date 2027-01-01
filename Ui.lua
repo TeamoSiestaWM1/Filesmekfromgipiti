@@ -20,6 +20,7 @@ local ClientStatCache = require(ReplicatedStorage:WaitForChild("ClientStatCache"
 local TimeString = require(ReplicatedStorage:WaitForChild("TimeString"))
 local BlenderRecipes = require(ReplicatedStorage:WaitForChild("BlenderRecipes"))
 local OsTime = require(ReplicatedStorage:WaitForChild("OsTime"))
+local ItemPackages = require(ReplicatedStorage:WaitForChild("ItemPackages"))
 
 -- [CRAFTING & INVENTORY DATA]
 local function GetInv()
@@ -96,7 +97,7 @@ end
 local currentTween = nil
 local actionBusy = false
 local BLENDER_CF = CFrame.new(-424, 69, 37)
-
+local TWEEN_SPEED = 6 * 10 -- mức 6 như VIet69 = 60 studs/giây. Càng nhỏ càng chậm
 local function TweenTo(cf)
     _G.StopTweening = false
     
@@ -110,7 +111,7 @@ local function TweenTo(cf)
 
     root.Anchored = true
     
-    local tweenInfo = TweenInfo.new(dist/100, Enum.EasingStyle.Linear)
+    local tweenInfo = TweenInfo.new(dist / TWEEN_SPEED, Enum.EasingStyle.Linear)
     local tw = TweenService:Create(root, tweenInfo, {CFrame = cf})
     currentTween = tw
     
@@ -637,67 +638,118 @@ BuildControlBtn("Take moon amulet", 305, Color3.fromRGB(0, 120, 180), function()
     end
 end)
 
--- NÚT MUA 3 PLANTER (tween tới từng planter theo tên rồi mới mua)
+-- NÚT MUA 3 PLANTER: bỏ qua cái đã có, cái chưa có thì đủ Honey + nguyên liệu mới tween tới mua
+local ESSENTIAL_PLANTERS = {
+    { Type = "Blue ClayPlanter", Name = "Blue Clay Planter" },
+    { Type = "Red ClayPlanter",  Name = "Red Clay Planter" },
+    { Type = "TackyPlanter",     Name = "Tacky Planter" },
+}
+
+-- Gọi hàm của module game ở identity 5 (cách VIet69 đang làm)
+local function GameCall(fn, ...)
+    local result
+    task.spawn(function(...)
+        if setthreadidentity then pcall(setthreadidentity, 5) end
+        result = table.pack(pcall(fn, ...))
+    end, ...)
+    local deadline = os.clock() + 10
+    while not result and os.clock() < deadline do task.wait() end
+    if not result then return false, "game không trả lời" end
+    return table.unpack(result, 1, result.n)
+end
+
+-- Lấy stats mới nhất (không dùng cache 1.2s của GetInv)
+local function FreshStats()
+    local ok, stats = GameCall(function() return ClientStatCache:Get() end)
+    if ok and type(stats) == "table" and stats.Eggs and stats.Totals then return stats end
+    return nil
+end
+
+-- Đã có = đang nằm trong túi, hoặc từng mua, hoặc từng được nhận
+local function OwnsPlanter(stats, planterType)
+    local totals = stats.Totals
+    local bought = totals.Purchases and totals.Purchases.Eggs or {}
+    local received = totals.EggsReceived or {}
+    return (tonumber(stats.Eggs[planterType]) or 0) > 0
+        or (tonumber(bought[planterType]) or 0) > 0
+        or (tonumber(received[planterType]) or 0) > 0
+end
+
+-- Trả về: đủ hay không, danh sách thứ còn thiếu
+local function CheckCost(stats, planterType)
+    local package = { Type = planterType, Category = "Eggs", Amount = 1 }
+    local ok, cost = GameCall(ItemPackages.GetCost, package, stats)
+    if not ok or type(cost) ~= "table" then return false, "không đọc được giá" end
+
+    local missing = {}
+    for _, part in ipairs(cost[1] and cost or { cost }) do
+        if part.Category == "Honey" then
+            if GetHoney() < part.Amount then table.insert(missing, "Honey") end
+        else
+            local okHas, has = GameCall(ItemPackages.PlayerHas, part, stats)
+            if not (okHas and has) then
+                table.insert(missing, tostring(part.Type or part.Category) .. " x" .. tostring(part.Amount))
+            end
+        end
+    end
+    return #missing == 0, table.concat(missing, ", ")
+end
+
+local function BuyPlanter(info)
+    local stats = FreshStats()
+    if not stats then
+        Notify("Planter", "Không đọc được dữ liệu, bỏ qua " .. info.Name)
+        return
+    end
+    if OwnsPlanter(stats, info.Type) then
+        Notify("Planter", "Đã có " .. info.Name .. ", bỏ qua")
+        return
+    end
+    local enough, missing = CheckCost(stats, info.Type)
+    if not enough then
+        Notify("Planter", info.Name .. " thiếu: " .. missing)
+        return
+    end
+
+    TweenToNameAndRun(info.Type, function()
+        Notify("Planter", "Đang mua " .. info.Name .. "...")
+        local ok, err = pcall(function()
+            ReplicatedStorage.Events.ItemPackageEvent:InvokeServer("Purchase", {
+                ["Type"] = info.Type,
+                ["Amount"] = 1,
+                ["Category"] = "Eggs"
+            })
+        end)
+        if not ok then warn("[PLANTER] Mua lỗi:", err) return end
+
+        -- Chờ tối đa 5 giây để xác nhận đã nhận được
+        for _ = 1, 10 do
+            task.wait(0.5)
+            local after = FreshStats()
+            if after and OwnsPlanter(after, info.Type) then
+                lastUpdateTick = 0
+                Notify("Planter", "Đã mua " .. info.Name)
+                return
+            end
+        end
+        Notify("Planter", "Chưa xác nhận được " .. info.Name .. ", kiểm tra lại túi đồ")
+    end)
+end
+
 BuildControlBtn("Buy 3 essential planter", 365, Color3.fromRGB(200, 100, 0), function()
     task.spawn(function()
         if actionBusy then Notify("Busy", "Đang thực hiện thao tác khác, đợi xíu!") return end
         actionBusy = true
+        _G.StopTweening = false
 
-        local function getHoney()
-            if player and player:FindFirstChild("CoreStats") and player.CoreStats:FindFirstChild("Honey") then
-                return player.CoreStats.Honey.Value
+        local ok, err = pcall(function()
+            for _, info in ipairs(ESSENTIAL_PLANTERS) do
+                if _G.StopTweening then break end
+                BuyPlanter(info)
+                task.wait(1)
             end
-            return 0
-        end
-
-        local function buyPlanter(planterType, searchName)
-            TweenToNameAndRun(searchName, function()
-                local args = {
-                    [1] = "Purchase",
-                    [2] = {
-                        ["Type"] = planterType,
-                        ["Amount"] = 1,
-                        ["Category"] = "Eggs"
-                    }
-                }
-                game:GetService("ReplicatedStorage").Events.ItemPackageEvent:InvokeServer(unpack(args))
-            end)
-            task.wait(1.5)
-        end
-
-        local myHoney = getHoney()
-
-        -- 1. Check & Mua Blue Clay Planter
-        if myHoney >= 10000000 and Fetch("MagicBean") >= 5 and Fetch("BlueExtract") >= 15 and Fetch("SoftWax") >= 20 then
-            Notify("Planter", "Đang mua Blue Clay Planter...")
-            buyPlanter("Blue ClayPlanter", "Blue ClayPlanter")
-            myHoney = getHoney()
-        else
-            Notify("Planter", "Bỏ qua Blue Clay Planter (thiếu Honey hoặc Nguyên liệu)")
-            task.wait(0.5)
-        end
-
-        if _G.StopTweening then actionBusy = false return end
-
-        -- 2. Check & Mua Red Clay Planter
-        if myHoney >= 10000000 and Fetch("MagicBean") >= 5 and Fetch("RedExtract") >= 15 and Fetch("SoftWax") >= 20 then
-            Notify("Planter", "Đang mua Red Clay Planter...")
-            buyPlanter("Red ClayPlanter", "Red ClayPlanter")
-            myHoney = getHoney()
-        else
-            Notify("Planter", "Bỏ qua Red Clay Planter (thiếu Honey hoặc Nguyên liệu)")
-            task.wait(0.5)
-        end
-
-        if _G.StopTweening then actionBusy = false return end
-
-        -- 3. Check & Mua Tacky Planter
-        if myHoney >= 50000000 and Fetch("MagicBean") >= 10 and Fetch("PurplePotion") >= 1 and Fetch("HardWax") >= 5 and Fetch("SoftWax") >= 20 then
-            Notify("Planter", "Đang mua Tacky Planter...")
-            buyPlanter("TackyPlanter", "TackyPlanter")
-        else
-            Notify("Planter", "Bỏ qua Tacky Planter (thiếu Honey hoặc Nguyên liệu)")
-        end
+        end)
+        if not ok then warn("[PLANTER]", err) end
 
         actionBusy = false
     end)
